@@ -1,0 +1,80 @@
+
+import os
+import time
+
+API_TOKEN = '8302157090:AAHTtPWqSebGeAEhQaKdEcBYAoN88--VO6g'
+bot = telebot.TeleBot(API_TOKEN)
+@bot.message_handler(commands=['start'])
+def send_welcome(message):
+    bot.reply_to(message, "Welcome to your Telegram Drive! Send me any file.")
+
+@bot.message_handler(commands=['ID'])
+def send_chat_ID(message):
+    bot.reply_to(message, f"This is your ID {message.chat.id}")
+
+@bot.message_handler(content_types=['document'])
+def handle_incoming_document(message):
+    file_info = message.document
+    address = file_info.file_id
+    label = file_info.file_name
+    print(f"I caught a file! Name: {label}, ID: {address}")
+    bot.reply_to(message, f"Thanks for uploading the document {label}")
+
+
+def upload_files(filename):
+    print("-----Starting upload for ", filename, " ------")
+    part_num = 1
+    chunk_bytes = 1024*1024*1
+
+
+    with open(filename , "rb") as f:
+        #slicing
+        while True:
+            data = f.read(chunk_bytes)
+            if not data: break
+
+            #creating chunked temp file
+            temp_name = f"temp_part{part_num}.dat"
+            with open(temp_name, "wb") as temp_file:
+                #storing chunked file
+                temp_file.write(data)
+            
+            if os.path.getsize(temp_name) > 0:
+                print(f" Uploading {part_num}...")
+                
+                success = False 
+                for attempt in range(3):
+                    try:
+                        with open(temp_name , "rb") as upload_file:
+                            receipt = bot.send_document(1085775169, upload_file, timeout=360)
+                            #extracting file id
+                            telegram_id = receipt.document.file_id
+                            print(f"Part {part_num} stored! ID: {telegram_id}")
+                            success = True
+                            break
+                    except Exception as e:
+                        print(f"⚠️ Attempt {attempt+1} failed for Part {part_num}: {e}")
+                        time.sleep(5)  # Wait 5 seconds before trying again
+
+                    if not success:
+                        print(f"No cant upload files")
+                
+            
+            else:
+                print(f" Warning: {temp_name} was empty. Skipping.")
+
+    
+            os.remove(temp_name)
+            part_num += 1
+
+            time.sleep(1)
+        print("All files succesfully uploaded")
+
+
+    
+
+upload_files("ok.mp4")
+
+
+# This "polls" Telegram to check for new messages constantly
+bot.infinity_polling()
